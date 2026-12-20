@@ -1,0 +1,41 @@
+name: Refresh profile
+
+on:
+  schedule:
+    - cron: '23 1 * * *' # 09:23 China Standard Time
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/refresh.yml
+      - scripts/generate.py
+      - scripts/stats.py
+
+permissions:
+  contents: write
+
+concurrency: profile-refresh
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main' && github.repository == 'kevinke1203/kevinke1203'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - name: Refresh project statistics
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 scripts/stats.py
+      - name: Render contribution calendar
+        run: python3 scripts/generate.py assets/contributions.svg
+      - name: Publish changed images
+        run: |
+          git add -- assets/project.svg assets/project-mobile.svg assets/contributions.svg
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Refresh profile statistics and contributions'
+          git push origin HEAD:main
